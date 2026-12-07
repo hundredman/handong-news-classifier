@@ -43,8 +43,8 @@
 서비스를 새로 만들지 않고, 기존 서비스가 보는 저장소만 바꿉니다. 그래야 서비스 주소와 환경 변수(API 키)가 그대로 유지됩니다.
 
 1. 새 담당자가 자기 GitHub 계정을 Render에 연결하고 새 포크에 접근을 허용합니다.
-2. Render 서비스의 Settings → Build & Deploy에서 Repository를 새 포크로 바꾸고, Branch가 `main`인지 확인합니다.
-3. Manual Deploy로 한 번 배포한 뒤 아래 배포 확인을 합니다.
+2. Render 서비스의 Settings → Build & Deploy에서 Repository를 새 포크로 바꾸고, Branch가 `main`인지 확인한 뒤 저장합니다. 저장하지 않으면 계속 이전 저장소를 배포합니다.
+3. Manual Deploy로 한 번 배포한 뒤 아래 배포 확인을 합니다. `deploymentCommit`이 이전 포크의 커밋이면 2번이 저장되지 않은 것입니다.
 
 ## 배포 확인
 

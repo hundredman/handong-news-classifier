@@ -3,7 +3,7 @@
 한 주간의 뉴스 Excel을 읽어 한동대학교 관련 기사를 선별하고, 같은 사건끼리 소제목으로 묶어 새 Excel 파일을 만드는 도구입니다.
 
 - 온라인 앱: 로그인 없이 열려 있어 주소를 공개하지 않습니다. 담당 선생님이나 이전 담당자에게 받습니다.
-- AI: Groq GPT-OSS 20B 1차·일반 본문 선별, 120B 고위험 정밀 처리, Gemini 최종 검수·예비 전환
+- AI: Gemini flash-lite 1차 분류·일반 본문 선별(한도 시 Groq 20B), Groq GPT-OSS 120B 고위험 정밀 처리·소제목, Gemini 3.5-flash 최종 검수
 - 결과 시트: `분류`, 필요할 때만 `미분류`·`기보고`, `제외`, `기사 목록`, `통계`
 - 원본 12개 열과 기사 링크, 첫 행 서식을 유지
 
@@ -118,7 +118,7 @@ npm run evaluate -- "outputs/검색기사_2026-08-03 (자동분류).xlsx" "fixtu
 npm run replay -- --input fixtures/검색기사_2026-11-02.xlsx --online "온라인결과.xlsx" --expected "fixtures/검색기사_2026-11-02 (분류).xlsx" --official fixtures/reference/공식뉴스_2026-11-02.json --previous fixtures/보고목록_2026-10-26.md
 ```
 
-`fixtures/`의 실제 주간 자료(검색기사 원본, 사람이 수정한 분류 결과, 선생님 보고 목록, 검증 기준)는 업무 자료라 공개 저장소에 올리지 않습니다. 회사 공용 드라이브 폴더에서 받아 `fixtures/`에 넣으면 위 명령과 회귀 시험을 쓸 수 있고, 없으면 `npm test`가 해당 시험을 건너뜁니다. 자세한 내용은 [fixtures 안내](fixtures/README.md)에 있습니다.
+`fixtures/`의 실제 주간 자료(검색기사 원본, 사람이 수정한 분류 결과, 선생님 보고 목록, 검증 기준)는 업무 자료라 공개 저장소에 올리지 않습니다. 업무용 계정 Google Drive 폴더에서 받아 `fixtures/`에 넣으면 위 명령과 회귀 시험을 쓸 수 있고, 없으면 `npm test`가 해당 시험을 건너뜁니다. 자세한 내용은 [fixtures 안내](fixtures/README.md)에 있습니다.
 
 자료는 원본과 사람이 수정한 분류 결과가 날짜별 한 쌍입니다. 새 회귀 사례가 필요하면 다음 이름으로 두 파일을 함께 추가합니다.
 
