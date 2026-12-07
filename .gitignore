@@ -1,0 +1,15 @@
+.codex-tmp/
+.DS_Store
+/node_modules
+outputs/
+.handong-news/
+.env
+.env.*
+!.env.example
+weekly/
+*.xlsx
+fixtures/*
+!fixtures/README.md
+!fixtures/reference/
+fixtures/reference/*
+!fixtures/reference/README.md

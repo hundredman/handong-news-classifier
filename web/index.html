@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>한동 뉴스 분류기</title>
+  <meta name="description" content="뉴스 Excel을 분류·제외·미분류 시트로 자동 정리합니다.">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <main>
+    <header>
+      <p class="eyebrow">HANDONG NEWS DESK</p>
+      <h1>뉴스 엑셀을<br><span>한 번에 정리하세요.</span></h1>
+    </header>
+
+    <aside class="public-notice" aria-labelledby="public-notice-title">
+      <strong id="public-notice-title">공개 테스트 운영 안내</strong>
+      <p>AI 무료 할당량 보호를 위해 <b>하루에 한 번만 사용해 주세요.</b></p>
+      <ul>
+        <li>무료 서버가 절전 상태이면 첫 화면이 열리기까지 약 1분이 걸릴 수 있습니다.</li>
+        <li>노트북을 닫으려면 먼저 ‘일시정지’를 누르고 브라우저 복구본 저장 완료를 확인해 주세요.</li>
+      </ul>
+    </aside>
+
+    <section class="workspace" aria-labelledby="upload-title">
+      <div class="step"><span>01</span><p>원본 업로드</p></div>
+      <div id="dropzone" class="dropzone" tabindex="0" role="button" aria-label="Excel 파일 선택">
+        <input id="file" type="file" accept=".xlsx" hidden>
+        <div class="file-mark">XLSX</div>
+        <h2 id="upload-title">파일을 놓거나 선택하세요</h2>
+        <p>‘기사 목록’ 시트가 있는 원본 Excel · 최대 25MB</p>
+        <button id="pick" type="button">Excel 선택</button>
+      </div>
+
+      <div id="selected" class="selected" hidden>
+        <div><span>선택한 파일</span><strong id="filename"></strong></div>
+        <button id="clear" type="button" aria-label="선택 취소">다시 선택</button>
+      </div>
+      <div id="estimate" class="estimate" hidden>
+        <strong>예상 사용량</strong>
+        <p id="estimate-summary"></p>
+        <p id="estimate-warning"></p>
+      </div>
+
+      <div class="mode-panel">
+        <div class="step"><span>02</span><p>AI 연결 상태</p></div>
+        <div id="ai-option" class="mode disabled">
+          <span class="mode-dot" aria-hidden="true"></span>
+          <span><strong id="provider-title">API 연결 확인 중</strong><small id="provider-note">연결된 AI를 확인하고 있습니다.</small></span>
+          <b id="provider-badge">확인 중</b>
+        </div>
+        <fieldset class="provider-options">
+          <legend>실행할 AI 선택</legend>
+          <label><input id="auto-mode" type="radio" name="provider-mode" value="auto" checked><span><strong>자동 선택</strong><small id="auto-mode-note">연결된 AI 구성을 확인하고 있습니다.</small></span></label>
+          <label><input id="groq-only" type="radio" name="provider-mode" value="groq"><span><strong>Groq만 사용</strong><small>Gemini 할당량을 사용하지 않습니다.</small></span></label>
+          <label id="compare-option" hidden><input id="compare" type="radio" name="provider-mode" value="compare"><span><strong>Gemini·Groq 성능 비교</strong><small>독립 결과 2개와 비교표를 ZIP으로 만듭니다.</small></span></label>
+        </fieldset>
+        <label class="download-option"><input id="auto-download" type="checkbox" checked><span><strong>완료되면 자동 다운로드</strong><small>결과가 준비되는 즉시 저장을 시작합니다.</small></span></label>
+      </div>
+
+      <div class="previous-panel">
+        <div class="step"><span>03</span><p>지난 보고 목록 <small>(선택)</small></p></div>
+        <textarea id="previous-report" rows="6" spellcheck="false" placeholder="* [한동대, 美 테일러대와 MOU 체결… 교육 분야 협력 논의](https://...) - 매체명&#10;지난주(필요하면 지지난주까지) 보고 목록을 그대로 붙여 넣으세요."></textarea>
+        <small id="previous-report-note">이미 보고한 기사와 같은 사건 기사는 '기보고' 탭으로 옮깁니다. 마지막으로 붙여 넣은 목록은 이 브라우저에 기억됩니다.</small>
+      </div>
+
+      <button id="run" class="run" type="button" disabled>자동분류 시작</button>
+      <button id="retry-job" class="retry-job" type="button" hidden>한도 갱신 후 남은 작업 이어서 실행</button>
+      <div id="status" class="status" role="status" aria-live="polite"></div>
+
+      <section id="progress" class="progress-card" hidden aria-live="polite">
+        <div class="progress-top"><span id="progress-stage">준비 중</span><strong id="progress-percent">0%</strong></div>
+        <div class="progress-track"><div id="progress-bar"></div></div>
+        <p id="progress-message">파일을 준비하고 있습니다.</p>
+        <div class="progress-meta"><span>경과시간 <b id="elapsed">00:00</b></span><span id="remaining-time" aria-live="polite"></span><span id="total-remaining-time" aria-live="polite"></span><span id="token-usage">AI 토큰 계산 중</span><span id="model-progress"></span></div>
+        <ol class="progress-steps">
+          <li data-stage="reading">파일 분석</li><li data-stage="deduplicating">중복 정리</li><li data-stage="classifying">AI 분류</li><li data-stage="reviewing">본문 확인</li><li data-stage="grouping">동적 그룹화</li><li data-stage="quality">최종 검수</li><li data-stage="writing">Excel 생성</li>
+        </ol>
+        <div class="job-controls">
+          <button id="pause-job" type="button" hidden>현재 배치 후 일시정지</button>
+          <button id="resume-job" type="button" hidden>저장된 지점부터 이어하기</button>
+          <button id="discard-job" class="discard-job" type="button" hidden>저장된 작업 삭제</button>
+          <small id="pause-note" hidden>브라우저 복구본을 저장하고 있습니다.</small>
+        </div>
+      </section>
+
+      <section id="result" class="result" hidden>
+        <div class="result-head"><span>완료</span><h2>분류 파일이 준비됐습니다.</h2><p id="run-time" class="run-time"></p><p id="run-detail" class="run-detail"></p><p id="used-provider"></p></div>
+        <div class="counts">
+          <div><span>분류</span><strong id="included">0</strong></div>
+          <div><span>제외</span><strong id="excluded">0</strong></div>
+          <div><span>미분류</span><strong id="unclassified">0</strong></div>
+          <div><span>기보고</span><strong id="previously-reported">0</strong></div>
+        </div>
+        <details id="report-draft" class="audit-details report-draft" open hidden>
+          <summary>보고 목록 초안</summary>
+          <p>이번 주 분류 기사(기보고 제외)에서 사건마다 기사 하나를 골랐습니다. 제목이 한동대 중심인 기사, 언론사 등급(전국 일간지·통신사 → 포털 제휴 지역 일간지 → 그 밖의 지역 일간지 → 대학·종교 전문지 → 기타), 같은 언론사 반복을 피하는 순서로 골랐습니다. 다른 후보는 결과 Excel의 '보고 초안' 시트에 있습니다.</p>
+          <textarea id="report-draft-text" rows="14" spellcheck="false" readonly></textarea>
+          <button id="report-draft-copy" class="report-draft-copy" type="button">초안 복사</button>
+        </details>
+        <details id="audit-details" class="audit-details" hidden>
+          <summary>모델·판정 변경 기록</summary>
+          <p>각 단계에서 어떤 AI와 규칙이 판정 또는 소제목을 바꿨는지 확인할 수 있습니다.</p>
+          <ol id="audit-stages"></ol>
+          <a id="audit-download" href="#" download>상세 판정 이력 JSON 다운로드</a>
+        </details>
+        <a id="download" class="download" href="#">결과 Excel 다운로드</a>
+      </section>
+    </section>
+
+    <footer><p>실행 중에도 복구본을 같은 브라우저에 자동 저장하며, 서버 재시작 시 마지막 완료 배치부터 이어갑니다. 완료 결과는 기본 24시간 보관됩니다.</p><p>원본 열은 수정하지 않습니다.</p></footer>
+  </main>
+  <script type="module" src="/app.js"></script>
+</body>
+</html>

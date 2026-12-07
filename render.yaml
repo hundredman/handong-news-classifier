@@ -1,0 +1,39 @@
+services:
+  - type: web
+    name: handong-news
+    runtime: docker
+    plan: free
+    region: singapore
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: HOST
+        value: 0.0.0.0
+      - key: JOB_STORAGE_DIR
+        value: /tmp/handong-news/jobs
+      - key: FAILED_JOB_RETENTION_MINUTES
+        value: "4320"
+      - key: NODE_OPTIONS
+        value: --max-old-space-size=384
+      - key: AI_QUALITY_FIRST
+        value: "1"
+      - key: AI_BALANCED_MODE
+        value: "1"
+      - key: GROQ_TRANSIENT_MAX_RETRIES
+        value: "10"
+      - key: FINAL_REVIEW_MAX
+        value: "120"
+      - key: GEMINI_FINAL_REVIEW
+        value: "1"
+      - key: GEMINI_FAST_MODEL
+        value: gemini-3.5-flash-lite
+      - key: MAX_ACTIVE_JOBS
+        value: "1"
+      - key: ENABLE_PROVIDER_COMPARE
+        value: "0"
+      - key: GROQ_API_KEY
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false

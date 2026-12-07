@@ -1,0 +1,14 @@
+.git
+.gitignore
+.env
+.env.*
+!.env.example
+.codex-tmp
+.handong-news
+node_modules
+outputs
+fixtures
+test
+*.xlsx
+*.zip
+.DS_Store
