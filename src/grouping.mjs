@@ -564,9 +564,12 @@ function splitIncoherentSpecificExclusionGroups(rows, decisions) {
   });
 }
 
+// 한동대 공식 뉴스와 이어진 묶음이 있으면 그 공식 제목을 소제목으로 쓴다. 생성된 넓은 이름('한동대 멘토링 프로그램')이 기사 수로 이겨도 공식 제목을 덮지 않는다.
 function canonicalClusterGroup(records) {
+  const officialName = record => record.members.some(item => item.officialId != null && String(item.officialTitle ?? "").trim() === String(record.name ?? "").trim());
   return [...records]
-    .sort((left, right) => right.members.length - left.members.length ||
+    .sort((left, right) => Number(officialName(right)) - Number(officialName(left)) ||
+      right.members.length - left.members.length ||
       Number(right.decision === "분류") - Number(left.decision === "분류") ||
       right.name.length - left.name.length)
     .map(record => record.name)[0] ?? "내용 확인 필요";

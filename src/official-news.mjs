@@ -129,6 +129,8 @@ export async function fetchOfficialNewsIndex({
   }
 }
 
+const YEAR_TOKEN = /^(?:19|20)\d{2}(?:년도?|학년도)?$/u;
+
 function strictTitle(value) {
   return String(value ?? "").normalize("NFKC").toLowerCase().replace(/[^0-9a-z가-힣]/gi, "");
 }
@@ -140,8 +142,8 @@ function titleTokens(value) {
 
 export function sharedDistinctiveToken(left, right) {
   const leftTokens = titleTokens(left);
-  // 회차·기수(제6회, 2차)처럼 숫자가 붙은 말은 사건을 가리키지만, 연도(2026)만으로는 같은 사건이 아니다.
-  return [...titleTokens(right)].some(token => leftTokens.has(token) && (token.length >= 5 || (/\d/.test(token) && !/^(?:19|20)\d{2}$/.test(token))));
+  // 회차·기수(제6회, 2차)처럼 숫자가 붙은 말은 사건을 가리키지만, 연도(2026, 2026년, 2026학년도)만으로는 같은 사건이 아니다.
+  return [...titleTokens(right)].some(token => leftTokens.has(token) && !YEAR_TOKEN.test(token) && (token.length >= 5 || /\d/.test(token)));
 }
 
 // '미래세대', '시대', '확대'처럼 '대'로 끝나는 일반어는 대학 이름이 아니다.

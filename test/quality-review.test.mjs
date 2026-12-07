@@ -758,3 +758,15 @@ test("뉴스 브리핑 기사는 총장 인터뷰 제목이 들어 있어도 칼
   const [item] = applyBodyEvidenceGuards(rows, [{ id: "219", decision: "분류", group: "한동대 칼럼", contentType: "칼럼", handongAuthorRole: "총장" }], [{ id: "219", bodyStatus: "본문 확인 성공", body }]);
   assert.equal(item.decision, "제외");
 });
+
+test("'이름 / 한동대학교 교수' 필자 상자가 있는 칼럼은 제목에 한동대가 없어도 남긴다", async () => {
+  // 2026-12-07 주: 뉴스앤조이 손화철 교수 칼럼이 이 표기를 읽지 못해 제외됐다.
+  const { applyBodyEvidenceGuards } = await import("../src/quality-review.mjs");
+  const rows = [row(75, "학교다운 학교, 배움다운 배움 [보통 사람의 사회]")];
+  const body = "손화철 / 한동대학교 교수 포항 청소년자유학교가 보여 준 하나님나라의 학교. 지난달 학교는 오래 정든 건물을 떠났다. " + "학교 이야기가 이어진다. ".repeat(60);
+  const [item] = applyBodyEvidenceGuards(rows, [decision(75, "분류", "한동대 칼럼", { contentType: "칼럼", handongAuthorRole: "교수" })], [{ id: "75", bodyStatus: "본문 확인 성공", body }]);
+  assert.equal(item.decision, "분류");
+  const listed = "행사에는 여러 대학이 참여했다. 참석자 김철수·한동대 교수 등이 자리했다. " + "다른 이야기. ".repeat(80);
+  const [other] = applyBodyEvidenceGuards(rows, [decision(75, "분류", "한동대 칼럼", { contentType: "칼럼", handongAuthorRole: "교수" })], [{ id: "75", bodyStatus: "본문 확인 성공", body: listed }]);
+  assert.equal(other.decision, "제외", "가운뎃점으로 이은 참석자 소개는 필자 표기가 아님");
+});

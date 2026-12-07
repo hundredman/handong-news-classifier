@@ -187,6 +187,10 @@ export function bodyShowsHandongFeature(value) {
   return /한\s*동\s*(?:대학교|대)\s*(?:\([^)]{1,20}\))?\s*(?:도|는|가|에서는|에서도)\s/u.test(text) || /한\s*동\s*(?:대학교|대)\s*제공/u.test(text);
 }
 
+export function bodyShowsHandongOperatedInstitution(value) {
+  return /한\s*동\s*(?:대학교|대)(?:가|이|에서|의)?\s*(?:위탁\s*운영|위탁\s*받아\s*운영|운영을\s*맡은|위탁기관인)/u.test(String(value ?? "").normalize("NFKC").replace(/\s+/g, " "));
+}
+
 export function bodyShowsHandongCoreRole(value) {
   const text = String(value ?? "").replace(/\s+/g, " ");
   // '한동대 주최 ○○ 행사도 열렸다'처럼 다른 행사 기사 속 짧은 소개는 묶음 전체의 근거로 보지 않으므로 단독 '주최·주관'은 넣지 않는다.
@@ -443,7 +447,8 @@ export async function reviewAmbiguousArticles(rows, decisions, { ai, config, exc
     const item = enriched[index];
     const current = reviewedById.get(id);
     if (item.bodyStatus !== "본문 확인 성공" || current?.decision !== "분류" || current.bodyOverride !== true || current.bodyVerifiedRole === true) continue;
-    if (!bodyShowsHandongFeature(item.body)) continue;
+    // 한동대가 위탁 운영하는 기관(예: 급식관리지원센터)의 소식도 본문에 그 운영 사실이 적혀 있으면 지킨다.
+    if (!bodyShowsHandongFeature(item.body) && !bodyShowsHandongOperatedInstitution(item.body)) continue;
     for (const target of idsByRepresentative.get(id) ?? [id]) reviewedById.set(target, { ...(reviewedById.get(target) ?? current), id: target, bodyVerifiedRole: true });
   }
   // 대표 본문으로 한동대 핵심 역할이 확인된 대량 보도 묶음은 같은 판정을 묶음 전체에 적용한다.

@@ -295,7 +295,8 @@ function hasSharedDistinctivePhrase(left, right) {
   const pairs = value => {
     const tokens = String(value ?? "").normalize("NFKC").toLowerCase().match(/[0-9a-z가-힣]{2,}/gi) ?? [];
     // 연도·회차 같은 숫자도 어느 행사에나 붙으므로 형식 명사와 짝지어 근거로 쓰지 않는다.
-    const isGeneric = word => generic.has(word) || /^\d+$/.test(word);
+    // '2026년'처럼 연도만 있는 말도 마찬가지다.
+    const isGeneric = word => generic.has(word) || /^\d+$/.test(word) || /^(?:19|20)\d{2}(?:년도?|학년도)?$/u.test(word);
     return new Set(tokens.slice(0, -1).map((token, index) => [token, tokens[index + 1]]).filter(pair => pair.some(word => !isGeneric(word))).map(pair => pair.join(" ")));
   };
   const leftPairs = pairs(left);
