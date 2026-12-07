@@ -118,7 +118,7 @@ npm run evaluate -- "outputs/검색기사_2026-08-03 (자동분류).xlsx" "fixtu
 npm run replay -- --input fixtures/검색기사_2026-11-02.xlsx --online "온라인결과.xlsx" --expected "fixtures/검색기사_2026-11-02 (분류).xlsx" --official fixtures/reference/공식뉴스_2026-11-02.json --previous fixtures/보고목록_2026-10-26.md
 ```
 
-`fixtures/`의 실제 주간 자료(검색기사 원본, 사람이 수정한 분류 결과, 선생님 보고 목록, 검증 기준)는 업무 자료라 공개 저장소에 올리지 않습니다. 담당자끼리 따로 전달받아 `fixtures/`에 넣으면 위 명령과 회귀 시험을 쓸 수 있고, 없으면 `npm test`가 해당 시험을 건너뜁니다. 자세한 내용은 [fixtures 안내](fixtures/README.md)에 있습니다.
+`fixtures/`의 실제 주간 자료(검색기사 원본, 사람이 수정한 분류 결과, 선생님 보고 목록, 검증 기준)는 업무 자료라 공개 저장소에 올리지 않습니다. 회사 공용 드라이브 폴더에서 받아 `fixtures/`에 넣으면 위 명령과 회귀 시험을 쓸 수 있고, 없으면 `npm test`가 해당 시험을 건너뜁니다. 자세한 내용은 [fixtures 안내](fixtures/README.md)에 있습니다.
 
 자료는 원본과 사람이 수정한 분류 결과가 날짜별 한 쌍입니다. 새 회귀 사례가 필요하면 다음 이름으로 두 파일을 함께 추가합니다.
 
