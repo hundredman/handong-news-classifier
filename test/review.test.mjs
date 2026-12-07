@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { bodyHasReviewEvidence, excerptArticleBody, reviewAmbiguousArticles } from "../src/review.mjs";
+import { bodyHasReviewEvidence, bodyShowsHandongOperatedInstitution, excerptArticleBody, reviewAmbiguousArticles } from "../src/review.mjs";
 
 test("본문 이름 검색은 실질 역할 문맥만 재검토 근거로 사용한다", () => {
   assert.equal(bodyHasReviewEvidence("참가 대학은 A대, B대, 한동대 등이다."), false);
@@ -377,4 +377,11 @@ test("다른 학교와 함께 한동대 사례를 따로 다룬 본문은 한동
   assert.equal(bodyShowsHandongFeature(featured), true);
   const listed = "행사에는 포스텍, 한동대, 포항대 등이 참여했다. 다른 소식으로 한동대 축제가 열렸다는 기사도 있다. 한동대 관련 링크";
   assert.equal(bodyShowsHandongFeature(listed), false);
+});
+
+test("한동대 위탁 운영 기관 소식은 본문의 운영 표기로 알아본다", () => {
+  // 2026-12-07 주: 급식관리지원센터 경로당 지원 확대 기사가 본문 확인 뒤에도 최종 검수에서 제외됐다.
+  assert.equal(bodyShowsHandongOperatedInstitution("한동대학교가 위탁 운영하는 포항시 어린이·사회복지급식관리지원센터는 최근 운영위원회를 열었다."), true);
+  assert.equal(bodyShowsHandongOperatedInstitution("센터는 한동대가 위탁받아 운영하고 있다."), true);
+  assert.equal(bodyShowsHandongOperatedInstitution("행사에는 한동대 등 여러 기관이 참석했다."), false);
 });

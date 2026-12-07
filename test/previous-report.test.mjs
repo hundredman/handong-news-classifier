@@ -103,6 +103,39 @@ test("같은 사건 소제목은 함께 옮기되 칼럼 같은 유형 소제목
   assert.equal(byId.get("2").previousReportIndex, 0);
 });
 
+test("연도와 '개최'만 겹치는 다른 행사는 기보고 사건으로 잇지 않는다", () => {
+  // 2026-12-07 주: 'IK인증 수여식' 보고 항목이 'ESG 컨설팅 수료식' 반복 보도 묶음 전체를 기보고로 끌어갔다.
+  const items = parsePreviousReport("* [한동대학교 포항시 급식관리지원센터, 2026년 우수 급식소 인증 수여식 개최](https://www.handong.edu/news?id=1) - [지역방송](https://news.example.com/view?idx=8207)");
+  const rows = [
+    row(1, "한동대학교 포항시 급식관리지원센터, 2026년 우수 급식소 인증 수여식 개최", "2026-11-30", "https://news.example.com/view?idx=8207"),
+    row(2, "포항시, 2026년 외식 경영 컨설팅 수료식 개최", "2026-12-03"),
+    row(3, "포항시, 외식업소 경영 컨설팅 지원…미식도시 역량 강화", "2026-12-03"),
+    row(4, "한동대·포항시, '2026 외식 경영 컨설팅' 수료식… 현장 리더 키운다", "2026-12-03")
+  ];
+  const decisions = [
+    { id: "1", decision: "분류", group: "급식소 인증" },
+    ...["2", "3", "4"].map(id => ({ id, decision: "분류", group: "외식 경영 컨설팅 수료식" }))
+  ];
+  const byId = new Map(applyPreviousReport(rows, decisions, items).decisions.map(item => [item.id, item]));
+  assert.equal(byId.get("1").decision, "기보고");
+  for (const id of ["2", "3", "4"]) assert.equal(byId.get(id).decision, "분류", `기사 ${id}는 다른 행사`);
+});
+
+test("'[제목](공식 뉴스) - [매체](기사)' 줄은 한 항목으로 읽고 두 링크로 모두 맞춘다", () => {
+  const items = parsePreviousReport([
+    "* [한동대, 글로벌 프로젝트 관리 포럼 개최… 에너지 인프라 인재 양성](https://www.handong.edu/news?id=52714) - [베리타스알파](http://www.veritas-a.com/news/articleView.html?idxno=639359)",
+    "* [한동대 지역혁신 교과목 수강생들, 관광공사 대상 수상](https://www.handong.edu/news?id=52715)  - [대경일보](http://www.dkilbo.com/news/articleView.html?idxno=562370)"
+  ].join("\n"));
+  assert.equal(items.length, 2);
+  assert.equal(items[0].media, "베리타스알파");
+  assert.equal(items[1].media, "대경일보");
+  const rows = [row(1, "한동대 프로젝트 관리 포럼, 에너지 인재 키운다", "2026-11-27", "https://veritas-a.com/news/articleView.html?idxno=639359")];
+  const matched = matchPreviousReport(rows, items);
+  assert.equal(matched.get("1")?.item.title, items[0].title);
+  const [decision] = applyPreviousReport(rows, [{ id: "1", decision: "분류", group: "포럼" }], items).decisions;
+  assert.equal(decision.group, items[0].title, "소제목은 매체 이름이 아니라 보고 제목");
+});
+
 test("목록이 비어 있으면 판정을 바꾸지 않는다", () => {
   const decisions = [{ id: "1", decision: "분류", group: "A" }];
   assert.equal(applyPreviousReport([row(1, "제목입니다 제목입니다", "2026-10-01")], decisions, parsePreviousReport("")).decisions, decisions);

@@ -12,6 +12,7 @@ const DIRECT_TITLE_SIMILARITY = 0.72;
 // 행사 예고 뒤의 결과 보도처럼 며칠 뒤 새로 나온 기사는 새 소식으로 남긴다.
 const PEER_WINDOW_MS = 3 * 24 * 60 * 60 * 1000;
 const MIN_TITLE_CHARS = 12;
+const YEAR_TOKEN = /^(?:19|20)\d{2}(?:년도?|학년도)?$/u;
 
 const LINK_PATTERN = /\[((?:[^\[\]]|\[[^\[\]]*\])+)\]\((https?:\/\/[^\s)]+)\)/g;
 const BARE_URL_PATTERN = /https?:\/\/[^\s)<>"']+/;
@@ -66,12 +67,21 @@ export function parsePreviousReport(text) {
     if (!line) continue;
     const links = [...line.matchAll(LINK_PATTERN)];
     if (links.length) {
+      let lineItem = null;
       for (const [index, match] of links.entries()) {
         const nextStart = links[index + 1]?.index ?? line.length;
         const tail = line.slice(match.index + match[0].length, nextStart);
         const media = tail.replace(/^\s*[-–—]\s*/, "").trim();
         const title = cleanTitle(match[1]);
-        items.push({ index: items.length, title, matchTitle: withoutTrailingNote(title), url: match[2], media: meaningfulLength(media) ? media : "", section });
+        // "[제목](공식 뉴스) - [매체](기사 링크)" 형식: 뒤 링크는 별도 항목이 아니라 앞 항목의 매체와 실제 기사 링크다.
+        const previousEnd = index ? links[index - 1].index + links[index - 1][0].length : 0;
+        if (lineItem && meaningfulLength(title) < MIN_TITLE_CHARS && /^\s*[-–—]\s*$/u.test(line.slice(previousEnd, match.index))) {
+          lineItem.media = title;
+          lineItem.urls.push(match[2]);
+          continue;
+        }
+        lineItem = { index: items.length, title, matchTitle: withoutTrailingNote(title), url: match[2], urls: [match[2]], media: meaningfulLength(media) ? media : "", section };
+        items.push(lineItem);
       }
       continue;
     }
@@ -114,7 +124,7 @@ function bestTitleMatch(title, items) {
 export function matchPreviousReport(rows, items) {
   const matches = new Map();
   if (!items?.length) return matches;
-  const itemByUrl = new Map(items.filter(item => item.url).map(item => [normalizeArticleUrl(item.url), item]).filter(([key]) => key));
+  const itemByUrl = new Map(items.flatMap(item => (item.urls ?? [item.url]).filter(Boolean).map(url => [normalizeArticleUrl(url), item])).filter(([key]) => key));
   for (const row of rows) {
     const id = String(row[0]);
     const byUrl = itemByUrl.get(normalizeArticleUrl(row[11]));
@@ -227,7 +237,8 @@ function eventPhraseLinked(title, reference) {
   const compact = value => eventSpecificTitle(value).normalize("NFKC").toLowerCase()
     .replace(/한\s*동\s*(?:대학교|대)|글로컬\s*대학(?:30)?|hi\s*alliance/giu, " ")
     .replace(/교수|총장|학생|청년|시민|지역|교육|협력|사업|지원|개최|운영|논의|참여|방문|확대|성과|공유|대학/gu, " ");
-  const phrases = value => compact(value).split(/[^0-9a-z가-힣]+/u).filter(token => token.length >= 5);
+  // '2026년'처럼 연도만으로 된 말은 어느 행사에나 붙으므로 같은 사건의 근거로 쓰지 않는다.
+  const phrases = value => compact(value).split(/[^0-9a-z가-힣]+/u).filter(token => token.length >= 5 && !YEAR_TOKEN.test(token));
   const left = compact(title).replace(/[^0-9a-z가-힣]/gu, "");
   const right = compact(reference).replace(/[^0-9a-z가-힣]/gu, "");
   const quoted = value => [...String(value).matchAll(/‘([^‘’]+)’|“([^“”]+)”|'([^']+)'|"([^"]+)"/gu)]

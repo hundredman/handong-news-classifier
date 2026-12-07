@@ -424,6 +424,8 @@ function bodyShowsHandongByline(body) {
   const text = String(body ?? "").normalize("NFKC");
   // 기사 끝 서명('/이름 한동대 교수')은 사이트 하단 문구 때문에 끝 400자 밖에 있을 수 있다.
   const signature = /[/／]\s*[가-힣]{2,4}\s*(?:\(?전\)?\s*)?한\s*동\s*(?:대학교|대)[^.\n]{0,25}?(?:총장|교수)(?![가-힣])/u;
+  // 필자 소개 상자 '손화철 / 한동대학교 교수'처럼 이름과 소속 사이에 빗금을 둔 표기.
+  const slashByline = /(?:^|[\s>])[가-힣]{2,4}\s*[/／|]\s*(?:\(?전\)?\s*)?한\s*동\s*(?:대학교|대)\s*(?:[가-힣]{2,15}(?:학부|학과|대학원)\s*)?(?:(?:전|명예|석좌|겸임|초빙|객원|조)\s*)?(?:총장|교수)(?![가-힣])/u;
   // 첫 문장이 끝나기 전에 나오는 필자 소개는 사이트 메뉴 문구가 앞에 길게 붙어도 머리말로 본다.
   const firstSentenceEnd = text.search(/[가-힣](?:다|요)\.(?:\s|$)/u);
   const leading = byline.exec(text);
@@ -431,7 +433,7 @@ function bodyShowsHandongByline(body) {
   // 연재 머리말 '[박성진 총장의 기독대학의 소명]'처럼 필자 직함이 연재명에 있고 가까이에 한동대가 나오는 경우.
   const series = /\[\s*[가-힣]{2,4}\s*(?:총장|교수|명예교수)의\s*[^\]]{2,30}\]/u.exec(text);
   const seriesByline = series && /한\s*동\s*(?:대학교|대)/u.test(text.slice(Math.max(0, series.index - 300), series.index + series[0].length + 300));
-  return signature.test(text) || headerByline || seriesByline || byline.test(text.slice(-400)) || byline.test(text.slice(0, 160)) ||
+  return signature.test(text) || slashByline.test(text) || headerByline || seriesByline || byline.test(text.slice(-400)) || byline.test(text.slice(0, 160)) ||
     /(?:필자|글쓴이|기고자?|칼럼니스트)[^.!?\n]{0,30}한\s*동\s*(?:대학교|대)/u.test(text);
 }
 
