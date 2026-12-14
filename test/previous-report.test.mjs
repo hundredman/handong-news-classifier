@@ -292,3 +292,26 @@ test("보고 항목과 이어진 기사와 다른 공식 뉴스에 연결된 기
   assert.equal(result.decisions.find(item => item.id === "1").decision, "기보고");
   assert.equal(result.decisions.find(item => item.id === "2").decision, "분류");
 });
+
+test("부제목에만 있는 드문 행사 이름 하나로도 지난 보고 사건과 잇는다", () => {
+  const items = parsePreviousReport([
+    "* [한동대 '2026 별빛캠프', 휴가 내고 달려온 선배들과 찾은 '나만의 전공'](https://example.com/official/1) - [중도일보](https://example.com/news/1)",
+    "* [한동대, 바다숲 해양 정화 활동 마무리](https://example.com/official/2) - [경북매일](https://example.com/news/2)"
+  ].join("\n"));
+  const rows = [
+    ["1", "온라인", "한동대, 졸업 동문 멘토와 신입생 전공·진로 설계", "경북도민일보", "2026-12-06", null, "한동대", null, null, null, "1박 2일간 별빛캠프 개최 멘토 1·학생 4명 한 조", "https://example.com/a/1"],
+    ["2", "온라인", "포항 청소년 진로 박람회 열려", "지역신문", "2026-12-06", null, "한동대", null, null, null, "캠프 형식으로 진행", "https://example.com/a/2"]
+  ];
+  const matches = matchPreviousReport(rows, items);
+  assert.equal(matches.get("1")?.item.index, 0);
+  assert.equal(matches.has("2"), false);
+});
+
+test("드문 단어 하나가 여러 보고 항목에 함께 나오면 그 단어만으로는 잇지 않는다", () => {
+  const items = parsePreviousReport([
+    "* [한동대 별빛캠프 1기 수료식 개최](https://example.com/official/1) - [중도일보](https://example.com/news/1)",
+    "* [한동대 별빛캠프 2기 모집 시작](https://example.com/official/2) - [경북매일](https://example.com/news/2)"
+  ].join("\n"));
+  const rows = [["1", "온라인", "한동대, 신입생 진로 설계 행사", "경북도민일보", "2026-12-06", null, "한동대", null, null, null, "별빛캠프 개최", "https://example.com/a/1"]];
+  assert.equal(matchPreviousReport(rows, items).has("1"), false);
+});

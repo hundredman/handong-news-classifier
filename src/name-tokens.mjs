@@ -19,6 +19,11 @@ export function nameTokens(value) {
     .filter(word => word.length >= 3 && !NON_NAME_TOKEN.test(word) && !GENERIC_NAME_TOKENS.has(word) && !RECURRING_NAME_TOKENS.has(word)));
 }
 
+// '글로컬대학사업'처럼 일반어·반복 이름으로 시작하는 단어도 일반어로 본다.
+export function isGenericNameToken(token) {
+  return [...GENERIC_NAME_TOKENS, ...RECURRING_NAME_TOKENS].some(generic => tokenMatches(token, generic));
+}
+
 export function tokenMatches(left, right) {
   return left === right || (Math.min(left.length, right.length) >= 4 && (left.startsWith(right) || right.startsWith(left)));
 }

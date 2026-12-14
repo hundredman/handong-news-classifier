@@ -770,3 +770,40 @@ test("'이름 / 한동대학교 교수' 필자 상자가 있는 칼럼은 제목
   const [other] = applyBodyEvidenceGuards(rows, [decision(75, "분류", "한동대 칼럼", { contentType: "칼럼", handongAuthorRole: "교수" })], [{ id: "75", bodyStatus: "본문 확인 성공", body: listed }]);
   assert.equal(other.decision, "제외", "가운뎃점으로 이은 참석자 소개는 필자 표기가 아님");
 });
+
+test("이름·직함 뒤 괄호에 한동대를 적은 필자 표기를 칼럼 필자로 인정한다", () => {
+  const rows = [row(144, "정체기 맞은 교회, 다음세대 위한 말씀 준비해야")];
+  const decisions = [decision(144, "제외", "교회·종교 일반", { contentType: "칼럼" })];
+  const evidence = [{ id: "144", bodyStatus: "본문 확인 성공", body: "교회가 다음세대를 위해 무엇을 준비해야 하는지 묻는다. 말씀 사역의 본질을 돌아봐야 한다. 홍길동 총장(한동대)" }];
+  const [result] = applyEvidenceProtectedIntellectualWorks(rows, decisions, evidence);
+  assert.equal(result.decision, "분류");
+  assert.equal(result.group, "한동대 칼럼");
+  assert.equal(result.handongAuthorRole, "총장");
+});
+
+test("사진 설명 속 참석자 나열이나 다른 기자가 쓴 기사의 한동대 교수는 칼럼 필자로 보지 않는다", () => {
+  const caption = [...row(134, "시민단체, 정부 고발 예고… 법률 없는 허가 규탄")];
+  caption[7] = "김기자";
+  const decisions = [decision(134, "제외", "기타 일반 보도")];
+  const evidence = [{ id: "134", bodyStatus: "본문 확인 성공", body: "시민단체가 기자회견을 열었다. ▲이몽룡 국회의원, 성춘향 한동대학교 교수, 변학도 상임총무 등이 구호를 외치고 있다. 단체는 고발을 예고했다." }];
+  const [result] = applyEvidenceProtectedIntellectualWorks([caption], decisions, evidence);
+  assert.equal(result.decision, "제외");
+  assert.notEqual(result.group, "한동대 칼럼");
+});
+
+test("제목 연재명의 필자가 본문에서 한동대 소속으로 나오면 최종 점검에서 칼럼을 지킨다", async () => {
+  const { applyBodyEvidenceGuards } = await import("../src/quality-review.mjs");
+  const rows = [row(253, "[홍길동 교수의 질문하는 삶] 무너져가는 교회에 던지는 질문")];
+  const body = "교회가 무너지고 있다는 말이 들린다. 우리는 어떤 질문을 던져야 하는가. 예배당은 비어 가고 다음세대는 교회를 떠난다. 교회는 세상을 향해 말하기 전에 먼저 스스로에게 물어야 한다. 무엇을 믿는지, 왜 모이는지, 누구를 섬기는지 다시 묻는 데서 회복이 시작된다. 질문을 멈춘 공동체는 길을 잃는다. … 홍길동 한동대 석좌교수 … 많이 본 뉴스 목록과 사이트 하단 안내 문구가 이어진다. 저작권 안내와 구독 신청 안내, 회사 소개, 고객센터 안내, 광고 문의, 개인정보 처리방침, 청소년 보호정책, 이메일 무단수집 거부, 기사 제보 안내와 각종 메뉴 링크가 길게 붙는다. 오늘의 주요 기사 목록과 지역별 소식, 오피니언 목록, 연재 목록, 사진 목록, 영상 목록, 독자 의견 안내, 지면 보기 안내, 전자신문 구독 안내, 모바일 앱 설치 안내, 기사 검색 안내, 사이트맵 안내가 이어진다. 회사 주소와 대표 전화, 등록 번호, 발행인과 편집인 이름, 청소년보호책임자 이름이 차례로 나온다. 이어서 제휴사 목록과 협력 기관 배너, 행사 공지, 구독 이벤트 안내, 독자 투고 안내, 정정 보도 청구 안내, 고충처리인 안내, 윤리강령 안내, 편집 규약 안내, 기사 배열 기본방침 안내, 광고 단가 안내, 채용 공고 안내가 또 길게 붙는다.";
+  const [item] = applyBodyEvidenceGuards(rows, [{ id: "253", decision: "분류", group: "한동대 칼럼", contentType: "칼럼", handongAuthorRole: "교수" }], [{ id: "253", bodyStatus: "본문 확인 성공", body }]);
+  assert.equal(item.decision, "분류");
+  assert.equal(item.group, "한동대 칼럼");
+});
+
+test("한동대 기관이 주어로 연 행사는 교수 발표가 있어도 일회성 출연으로 제외하지 않는다", () => {
+  const rows = [row(129, "포항 대표 관광명소 영일대 지속가능한 환경 보전 방안은?")];
+  const decisions = [decision(129, "분류", "영일대 생태계 도시환경 정책제안 보고회", { handongRole: "직접활동", bodyOverride: true })];
+  const evidence = [{ id: "129", bodyStatus: "본문 확인 성공", body: "한동대학교 환경지역혁신센터는 지난 7일 교내에서 '영일대 생태계 도시환경 정책제안 보고회'를 개최했다고 밝혔다. 이날 한동대 생명과학부 홍길동 명예교수가 학생들과 함께 연구 결과를 발표했다." }];
+  const [result] = applyEvidenceProtectedIntellectualWorks(rows, decisions, evidence);
+  assert.equal(result.decision, "분류");
+});
