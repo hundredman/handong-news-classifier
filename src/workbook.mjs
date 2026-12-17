@@ -268,7 +268,7 @@ function writeReportDraftSheet(workbook, reportDraft) {
     sheet.addRow({ section: REPORT_SECTION_LABELS[entry.section] ?? entry.section, title: entry.title, outlet: entry.outlet, url: entry.url, officialUrl: entry.officialUrl ?? "",
       reason: entry.reason, group: entry.group, alt1: alternative(0), alt2: alternative(1), alt3: alternative(2) });
   }
-  // 영상은 초안 글에는 제목만 쓰지만, 시트에는 찾기 쉽게 링크도 둔다.
+  // 영상도 시트에 링크와 게시일을 함께 둔다.
   for (const video of reportDraft.videos ?? []) {
     sheet.addRow({ section: REPORT_SECTION_LABELS.video, title: video.title, outlet: "유튜브", url: video.url, reason: video.published ? `게시 ${video.published.slice(0, 10)}` : "" });
   }

@@ -202,11 +202,10 @@ test("새 링크 형식은 지난 보고 목록으로 다시 읽을 때 기사 �
   assert.deepEqual(items[0].urls, ["https://www.handong.edu/kor/square/inform/news/?mode=view&id=52818&group=0", "https://example.com/1"]);
 });
 
-test("최근 업로드된 한동대 동영상/Shorts 구역에는 영상 제목만 쓴다", () => {
+test("최근 업로드된 한동대 동영상/Shorts 구역에는 영상 제목에 영상 링크를 건다", () => {
   const draft = buildReportDraft([row(1, "한동대 행사", "경북도민일보")], [{ id: "1", decision: "분류", group: "행사" }],
     { videos: [{ title: "북한을 향한 한동의 기도, 북한중보기도주간", url: "https://www.youtube.com/watch?v=B9GRisaz-hE", published: "2026-12-10T09:00:00+00:00" }] });
-  assert.match(draft.markdown, /\n\n■ 최근 업로드된 한동대 동영상\/Shorts\n\n\* 🎬 북한을 향한 한동의 기도, 북한중보기도주간$/u);
-  assert.doesNotMatch(draft.markdown, /youtube/u);
+  assert.ok(draft.markdown.endsWith("\n\n■ 최근 업로드된 한동대 동영상/Shorts\n\n* 🎬 [북한을 향한 한동의 기도, 북한중보기도주간](https://www.youtube.com/watch?v=B9GRisaz-hE)"));
   assert.equal(draft.videos.length, 1);
   assert.doesNotMatch(buildReportDraft([row(1, "한동대 행사", "경북도민일보")], [{ id: "1", decision: "분류", group: "행사" }]).markdown, /동영상/u);
 });
