@@ -40,16 +40,22 @@ function articleTime(value) {
   return match ? Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3])) : null;
 }
 
-// 이번 주 기사 파일의 마지막 기사 날짜 7일 전부터 지금까지 올라온 영상을 이번 주 영상으로 본다.
-export function videoWindowStart(rows, now = Date.now()) {
+// 이번 주 영상: 기사 파일의 마지막 기사 날짜 7일 전부터, 보고 목록 날짜(마지막 기사 날짜 다음 날)까지.
+// 끝을 지금이 아니라 파일 날짜로 정해, 지난 파일을 나중에 다시 돌려도 그 뒤에 올라온 영상이 섞이지 않게 한다.
+export function videoWindow(rows, now = Date.now()) {
   const times = rows.map(row => articleTime(row?.[4])).filter(Number.isFinite);
   const latest = times.length ? Math.max(...times) : now;
-  return latest - 7 * DAY_MS;
+  return { since: latest - 7 * DAY_MS, until: latest + 2 * DAY_MS };
+}
+
+export function videoWindowStart(rows, now = Date.now()) {
+  return videoWindow(rows, now).since;
 }
 
 // 실패해도 분류는 계속해야 하므로 오류를 던지지 않고 { available: false }를 돌려준다.
 export async function fetchRecentVideos({
   since,
+  until,
   fetchImpl = globalThis.fetch,
   feedUrl = process.env.HANDONG_YOUTUBE_FEED_URL ?? youtubeFeedUrl(),
   timeoutMs = Number(process.env.HANDONG_YOUTUBE_TIMEOUT_MS ?? "10000")
@@ -59,7 +65,7 @@ export async function fetchRecentVideos({
     const response = await fetchImpl(feedUrl, { headers: { "user-agent": "handong-news-classifier/0.1" }, signal: AbortSignal.timeout(timeoutMs) });
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     const videos = parseYoutubeFeed(await response.text())
-      .filter(video => since == null || !Number.isFinite(video.time) || video.time >= since)
+      .filter(video => !Number.isFinite(video.time) || ((since == null || video.time >= since) && (until == null || video.time < until)))
       .sort((left, right) => (left.time || 0) - (right.time || 0));
     return { available: true, videos };
   } catch {
