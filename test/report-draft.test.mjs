@@ -113,7 +113,7 @@ test("초안의 구역 제목은 다음 주 지난 보고 목록 입력에서 �
   assert.equal(items[2].section, "한동 구성원 기고글/인터뷰");
 });
 
-test("한동대가 주어인 보도·한동대 운영 기관 소식은 본문 목록, 동문 소식은 별도 구역, 칼럼 연재명은 본문에서 붙인다", () => {
+test("본문 목록은 한동대 공식 뉴스 사건만: 공식 뉴스에 없으면 한동대가 주어인 보도·운영 기관 소식도 외부 發, 동문 소식은 별도 구역, 칼럼 연재명은 본문에서 붙인다", () => {
   const rows = [
     row(1, "쓰고, 고치고, 다시 받는다… 대학일자리플러스센터 첨삭", "중도일보", "2026-11-05 09:00"),
     row(2, "한동대, 전문가 1대1 첨삭으로 자기소개서 지원", "경북도민일보", "2026-11-05 10:00"),
@@ -130,8 +130,8 @@ test("한동대가 주어인 보도·한동대 운영 기관 소식은 본문 �
   const evidence = [{ id: "6", bodyStatus: "본문 확인 성공", body: "입력: 2026-11-04 [박성진 총장의 기독대학의 소명] 예수님의 리더십 한동대 학생이 교정을 걷고 있다. 리더십은 영향력이다." }];
   const draft = buildReportDraft(rows, decisions, { evidence });
   const section = group => draft.entries.find(entry => entry.group === group).section;
-  assert.equal(section("자기소개서 첨삭"), "main");
-  assert.equal(section("급식센터 자가점검"), "main");
+  assert.equal(section("자기소개서 첨삭"), "external");
+  assert.equal(section("급식센터 자가점검"), "external");
   assert.equal(section("인서울 법인"), "external");
   assert.equal(section("한동 동문 소식"), "alumni");
   assert.equal(draft.entries.find(entry => entry.group === "한동대 칼럼").title, "[박성진 총장의 기독대학의 소명]리더십을 배운다는 것, 예수를 닮는다는 것");
@@ -153,12 +153,13 @@ test("같은 동문을 다룬 기사 둘은 동문 소식에서 한 줄로 합�
 });
 
 
-test("6~8월 선생님 목록(링크 없음) 재현: 구역 배치와 후보 안 포함 비율", { skip: NO_FIXTURES }, async () => {
+test("6~8월 선생님 목록(링크 없음) 재현: 외부 發·기고글·동문 구역 배치와 후보 안 포함 비율", { skip: NO_FIXTURES }, async () => {
   const { titleSimilarity } = await import("../src/classifier.mjs");
   const weeks = ["2026-06-01", "2026-06-08", "2026-06-15", "2026-06-29", "2026-07-20", "2026-08-03"];
   const want = { "": "main", "외부 發 한동기사": "external", "한동 구성원 기고글/인터뷰": "column", "한동 동문 소식/근황": "alumni" };
   const norm = value => String(value ?? "").replace(/\s|일보|신문|뉴스/g, "");
-  let picks = 0, top = 0, sectionOk = 0;
+  // 본문 목록은 공식 뉴스 연결로 정해지는데 이 주간들에는 공식 뉴스 자료가 없어, 구역 비교는 나머지 구역 항목만 센다.
+  let picks = 0, top = 0, sectionOk = 0, sectionChecked = 0;
   for (const week of weeks) {
     const rows = (await readArticles(fixture(`검색기사_${week}.xlsx`))).articles;
     const expected = await readClassificationResult(fixture(`검색기사_${week} (분류).xlsx`));
@@ -174,23 +175,15 @@ test("6~8월 선생님 목록(링크 없음) 재현: 구역 배치와 후보 안
       const entry = draft.entries.find(current => current.articleId === id || current.alternatives.some(candidate => candidate.articleId === id));
       if (entry) top++;
       const placed = entry ?? draft.entries.find(current => current.group === expected.get(id).group);
+      if (!item.section) continue;
+      sectionChecked++;
       if (placed?.section === want[item.section]) sectionOk++;
     }
   }
   assert.ok(picks >= 80, `비교 ${picks}건`);
   assert.ok(top / picks >= 0.8, `후보 안 ${top}/${picks}`);
-  assert.ok(sectionOk / picks >= 0.88, `구역 ${sectionOk}/${picks}`);
-});
-
-test("제목 첫머리에 한동대가 공동 주체로 나오면 본문 목록, 여러 대학을 나열한 제목은 외부 發", () => {
-  const rows = [
-    row(1, "GOODTV·한동대 맞손…미디어 선교 인재 키운다", "GOODTV"),
-    row(2, "포스텍·한동대, 대구·경북 연합 창업 캠프 '미니 텍스코어'", "뉴시스"),
-    row(3, "인서울 제친 한림대·한동대·울산대 법인", "한국경제")
-  ];
-  const decisions = rows.map(current => ({ id: current[0], decision: "분류", group: `사건 ${current[0]}` }));
-  const sections = buildReportDraft(rows, decisions).entries.map(entry => [entry.articleId, entry.section]);
-  assert.deepEqual(Object.fromEntries(sections), { 1: "main", 2: "main", 3: "external" });
+  assert.ok(sectionChecked >= 20, `구역 비교 ${sectionChecked}건`);
+  assert.ok(sectionOk / sectionChecked >= 0.88, `구역 ${sectionOk}/${sectionChecked}`);
 });
 
 test("새 링크 형식은 지난 보고 목록으로 다시 읽을 때 기사 링크와 공식 뉴스 링크를 모두 한 항목으로 잡는다", () => {
@@ -200,8 +193,8 @@ test("새 링크 형식은 지난 보고 목록으로 다시 읽을 때 기사 �
     { id: "2", decision: "분류", group: "한동대 교수 행사" }
   ];
   const draft = buildReportDraft(rows, decisions);
-  // 공식 뉴스에 없는 본문 사건은 제목에도 기사 링크를 건다.
-  assert.match(draft.markdown, /\* \[한동대 교수 행사 안내\]\(https:\/\/example\.com\/2\) - \[대경일보\]\(https:\/\/example\.com\/2\)/u);
+  // 공식 뉴스에 없는 사건은 제목이 한동대로 시작해도 외부 發 구역에 '[제목](기사 링크) - 언론사'로 쓴다.
+  assert.match(draft.markdown, /■ 외부 發 한동기사\n\n\* \[한동대 교수 행사 안내\]\(https:\/\/example\.com\/2\) - 대경일보$/u);
   const items = parsePreviousReport(draft.markdown);
   assert.equal(items.length, 2);
   assert.equal(items[0].title, "한동대, 2026 팀 미션 성과공유회 개최");
