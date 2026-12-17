@@ -245,7 +245,7 @@ function groupRows(header, articles, decisions, decisionName) {
   return rows;
 }
 
-const REPORT_SECTION_LABELS = { main: "본문 목록", external: "외부 發 한동기사", column: "한동 구성원 기고글/인터뷰", alumni: "한동 동문 소식/근황" };
+const REPORT_SECTION_LABELS = { video: "최근 업로드된 한동대 동영상/Shorts", main: "본문 목록", external: "외부 發 한동기사", column: "한동 구성원 기고글/인터뷰", alumni: "한동 동문 소식/근황" };
 
 // 보고 목록 초안: 사건마다 고른 기사와 다른 후보를 함께 보여 준다. 선생님이 링크만 바꿔 쓸 수 있게 후보 링크도 둔다.
 function writeReportDraftSheet(workbook, reportDraft) {
@@ -255,6 +255,7 @@ function writeReportDraftSheet(workbook, reportDraft) {
     { header: "보고 제목", key: "title", width: 60 },
     { header: "언론사", key: "outlet", width: 14 },
     { header: "링크", key: "url", width: 40 },
+    { header: "한동대 공식 뉴스 링크", key: "officialUrl", width: 40 },
     { header: "고른 이유", key: "reason", width: 26 },
     { header: "소제목", key: "group", width: 30 },
     { header: "다른 후보 1", key: "alt1", width: 40 },
@@ -264,8 +265,12 @@ function writeReportDraftSheet(workbook, reportDraft) {
   sheet.getRow(1).font = { bold: true };
   for (const entry of reportDraft.entries) {
     const alternative = index => entry.alternatives?.[index] ? `${entry.alternatives[index].outlet} ${entry.alternatives[index].url}` : "";
-    sheet.addRow({ section: REPORT_SECTION_LABELS[entry.section] ?? entry.section, title: entry.title, outlet: entry.outlet, url: entry.url,
+    sheet.addRow({ section: REPORT_SECTION_LABELS[entry.section] ?? entry.section, title: entry.title, outlet: entry.outlet, url: entry.url, officialUrl: entry.officialUrl ?? "",
       reason: entry.reason, group: entry.group, alt1: alternative(0), alt2: alternative(1), alt3: alternative(2) });
+  }
+  // 영상은 초안 글에는 제목만 쓰지만, 시트에는 찾기 쉽게 링크도 둔다.
+  for (const video of reportDraft.videos ?? []) {
+    sheet.addRow({ section: REPORT_SECTION_LABELS.video, title: video.title, outlet: "유튜브", url: video.url, reason: video.published ? `게시 ${video.published.slice(0, 10)}` : "" });
   }
   sheet.views = [{ state: "frozen", ySplit: 1 }];
 }
@@ -380,7 +385,7 @@ export async function writeResult({ workbook, sourceSheet, header, articles, dec
   ];
   for (const sheet of orderedSourceSheets) cloneWorksheet(sheet, resultWorkbook);
 
-  if (reportDraft?.entries?.length) writeReportDraftSheet(resultWorkbook, reportDraft);
+  if (reportDraft?.entries?.length || reportDraft?.videos?.length) writeReportDraftSheet(resultWorkbook, reportDraft);
 
   if (REQUIRED_OUTPUT_SHEETS.some(name => !resultWorkbook.getWorksheet(name))) {
     throw new Error("결과 Excel의 필수 시트가 누락되었습니다.");

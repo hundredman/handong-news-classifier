@@ -22,7 +22,7 @@ test("사건마다 기사 하나: 한동대 중심 제목 → 언론사 등급 �
     row(4, "예강희망키움재단, 한동대 장학생과 국내 기업탐방", "경북도민일보", "2026-11-06 10:00"),
     row(5, "예강희망키움재단, 한동대 장학생과 국내 기업탐방", "뉴시스", "2026-11-06 11:00")
   ];
-  const official = { officialSource: true, officialTitle: "한동대, 2026 유네스코 유니트윈 국제개발협력 컨퍼런스 개최", officialPublishedAt: "2026-11-05" };
+  const official = { officialSource: true, officialTitle: "한동대, 2026 유네스코 유니트윈 국제개발협력 컨퍼런스 개최", officialPublishedAt: "2026-11-05", officialUrl: "https://www.handong.edu/kor/square/inform/news/?mode=view&id=52000&group=0" };
   const decisions = [
     { id: "1", decision: "분류", group: "유니트윈", ...official },
     { id: "2", decision: "분류", group: "유니트윈", ...official },
@@ -38,7 +38,10 @@ test("사건마다 기사 하나: 한동대 중심 제목 → 언론사 등급 �
   // 기보고 기사는 후보가 아니다.
   assert.equal(draft.entries[1].outlet, "경북도민일보");
   assert.equal(draft.entries[1].section, "external");
-  assert.match(draft.markdown, /^\* \[한동대, 2026 유네스코 유니트윈 국제개발협력 컨퍼런스 개최\]\(https:\/\/example\.com\/2\) - 중도일보/u);
+  // 본문 목록: 제목에는 한동대 공식 뉴스 링크, 언론사 이름에는 기사 링크.
+  assert.ok(draft.markdown.startsWith("* [한동대, 2026 유네스코 유니트윈 국제개발협력 컨퍼런스 개최](https://www.handong.edu/kor/square/inform/news/?mode=view&id=52000&group=0) - [중도일보](https://example.com/2)\n"));
+  // 외부 發 등 나머지 구역은 언론사 이름에 링크를 걸지 않는다.
+  assert.match(draft.markdown, /\* \[예강희망키움재단, 한동대 장학생과 국내 기업탐방\]\(https:\/\/example\.com\/4\) - 경북도민일보$/u);
   assert.match(draft.markdown, /\n\n■ 외부 發 한동기사\n\n/u);
 });
 
@@ -188,4 +191,29 @@ test("제목 첫머리에 한동대가 공동 주체로 나오면 본문 목록,
   const decisions = rows.map(current => ({ id: current[0], decision: "분류", group: `사건 ${current[0]}` }));
   const sections = buildReportDraft(rows, decisions).entries.map(entry => [entry.articleId, entry.section]);
   assert.deepEqual(Object.fromEntries(sections), { 1: "main", 2: "main", 3: "external" });
+});
+
+test("새 링크 형식은 지난 보고 목록으로 다시 읽을 때 기사 링크와 공식 뉴스 링크를 모두 한 항목으로 잡는다", () => {
+  const rows = [row(1, "한동대, 팀 미션 성과공유회 개최", "경북도민일보"), row(2, "한동대 교수 행사 안내", "대경일보")];
+  const decisions = [
+    { id: "1", decision: "분류", group: "팀 미션", officialSource: true, officialTitle: "한동대, 2026 팀 미션 성과공유회 개최", officialPublishedAt: "2026-11-05", officialUrl: "https://www.handong.edu/kor/square/inform/news/?mode=view&id=52818&group=0" },
+    { id: "2", decision: "분류", group: "한동대 교수 행사" }
+  ];
+  const draft = buildReportDraft(rows, decisions);
+  // 공식 뉴스에 없는 본문 사건은 제목에도 기사 링크를 건다.
+  assert.match(draft.markdown, /\* \[한동대 교수 행사 안내\]\(https:\/\/example\.com\/2\) - \[대경일보\]\(https:\/\/example\.com\/2\)/u);
+  const items = parsePreviousReport(draft.markdown);
+  assert.equal(items.length, 2);
+  assert.equal(items[0].title, "한동대, 2026 팀 미션 성과공유회 개최");
+  assert.equal(items[0].media, "경북도민일보");
+  assert.deepEqual(items[0].urls, ["https://www.handong.edu/kor/square/inform/news/?mode=view&id=52818&group=0", "https://example.com/1"]);
+});
+
+test("최근 업로드된 한동대 동영상/Shorts 구역에는 영상 제목만 쓴다", () => {
+  const draft = buildReportDraft([row(1, "한동대 행사", "경북도민일보")], [{ id: "1", decision: "분류", group: "행사" }],
+    { videos: [{ title: "북한을 향한 한동의 기도, 북한중보기도주간", url: "https://www.youtube.com/watch?v=B9GRisaz-hE", published: "2026-12-10T09:00:00+00:00" }] });
+  assert.match(draft.markdown, /\n\n■ 최근 업로드된 한동대 동영상\/Shorts\n\n\* 🎬 북한을 향한 한동의 기도, 북한중보기도주간$/u);
+  assert.doesNotMatch(draft.markdown, /youtube/u);
+  assert.equal(draft.videos.length, 1);
+  assert.doesNotMatch(buildReportDraft([row(1, "한동대 행사", "경북도민일보")], [{ id: "1", decision: "분류", group: "행사" }]).markdown, /동영상/u);
 });
