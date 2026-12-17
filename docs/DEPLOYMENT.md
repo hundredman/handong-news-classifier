@@ -4,8 +4,8 @@
 
 ## 처음 배포할 때
 
-1. [Render 대시보드](https://dashboard.render.com/)에서 GitHub 연결을 현재 담당자의 계정에 허용합니다. 저장소 접근은 현재 담당자의 포크 하나로 제한합니다.
-2. `New` → `Blueprint`에서 그 포크를 선택합니다.
+1. [Render 대시보드](https://dashboard.render.com/)에서 GitHub 연결을 저장소 주인(담당 선생님) 계정에 허용합니다. 저장소 접근은 이 저장소 하나로 제한합니다.
+2. `New` → `Blueprint`에서 이 저장소를 선택합니다.
 3. 환경 변수에 `GROQ_API_KEY`와 `GEMINI_API_KEY`를 등록합니다.
 4. Blueprint를 적용하고 빌드가 끝날 때까지 기다립니다.
 5. `/health`가 `{"ok":true}`와 배포 커밋을 반환하는지 확인합니다.
@@ -38,13 +38,19 @@
 - 공개 운영 중에는 화면 안내대로 전체 분류를 하루 한 번 수준으로 제한하는 것이 안전합니다.
 - 요청 처리 중 예외가 나도 서버가 종료되지 않도록 500 응답으로 처리하고 `request_failed` 로그를 남깁니다.
 
-## 담당자가 바뀌어 포크를 바꿀 때
+## 서비스가 보는 저장소를 바꿀 때
 
-서비스를 새로 만들지 않고, 기존 서비스가 보는 저장소만 바꿉니다. 그래야 서비스 주소와 환경 변수(API 키)가 그대로 유지됩니다.
+선생님 계정으로 저장소를 옮길 때([인수인계](HANDOVER.md)의 '선생님 계정으로 옮기기') 한 번 합니다. 서비스를 새로 만들지 않고, 기존 서비스가 보는 저장소만 바꿉니다. 그래야 서비스 주소와 환경 변수(API 키)가 그대로 유지됩니다. 새 저장소의 주인 GitHub 계정에 Render GitHub 앱이 먼저 설치되어 있어야 합니다.
 
-1. 학교 업무 계정('Google로 로그인')으로 Render에 들어가, 새 담당자의 GitHub 계정을 연결하고 새 포크에 접근을 허용합니다. 이전 담당자의 GitHub 연결은 Render 서비스가 새 포크로 배포된 뒤 끊습니다.
-2. Render 서비스의 Settings → Build & Deploy에서 Repository를 새 포크로 바꾸고, Branch가 `main`인지 확인한 뒤 저장합니다. 저장하지 않으면 계속 이전 저장소를 배포합니다.
-3. Manual Deploy로 한 번 배포한 뒤 아래 배포 확인을 합니다. `deploymentCommit`이 이전 포크의 커밋이면 2번이 저장되지 않은 것입니다.
+1. 학교 업무 계정('Google로 로그인')으로 Render에 들어가, 오른쪽 위 계정 메뉴 → **Account Settings** → **Account Security**의 **Git Deployment Credentials** → **Add credential** → GitHub를 고르고, GitHub 인증 화면에서 **새 저장소 주인(선생님) 계정으로** 승인합니다.
+2. 서비스 → **Settings**에서 **Git Credentials**를 1번에서 추가한 연결로 바꿉니다.
+3. 같은 Settings의 **Build & Deploy**에서 **Repository**를 새 저장소로 바꾸고, **Branch**가 `main`인지 확인한 뒤 저장합니다. 저장하지 않으면 계속 이전 저장소를 배포합니다.
+4. **Manual Deploy** → Deploy latest commit으로 한 번 배포한 뒤 아래 배포 확인을 합니다. `deploymentCommit`이 새 저장소 `main`의 최신 커밋과 같아야 합니다.
+5. 확인되면 Git Deployment Credentials에서 이전 학생 GitHub 연결을 지웁니다.
+
+새 저장소가 목록에 보이지 않으면 Render GitHub 앱 설치 때 그 저장소를 골랐는지, 1번을 새 저장소 주인 계정으로 승인했는지 확인합니다. 그래도 안 되면 Render 대시보드의 도움말로 지원팀에 '저장소를 다른 GitHub 계정으로 옮긴 뒤 기존 서비스의 Repository를 바꿀 수 없다'고 문의합니다. 그동안에도 서비스는 이전 버전으로 계속 돌아가고, 새 커밋 배포만 멈춥니다.
+
+학생이 바뀔 때는 Render를 건드리지 않습니다. 선생님이 새 학생을 협업자로 추가하면, 그 학생이 `main`에 푸시한 커밋도 자동 배포됩니다.
 
 ## 배포 확인
 
