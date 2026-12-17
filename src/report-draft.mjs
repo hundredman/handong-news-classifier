@@ -101,7 +101,8 @@ const COLUMN_TITLE = /칼럼|기고|시론|기자수첩|도시탐험|사람학�
 const COLUMN_GROUP = /칼럼|기고|시론|기도문|교목\s*기도|교수\s*포럼|구성원\s*인터뷰/u;
 
 // decisions: 최종 판정(분류만 사용). 공식 뉴스 사건은 공식 제목을, 칼럼·동문·성과 같은 유형 소제목은 기사마다 한 줄을 만든다.
-export function buildReportDraft(rows, decisions, { alternatives = 3, evidence = [] } = {}) {
+// videos: 한동대 공식 유튜브 채널에서 가져온 이번 주 영상({ title, url }). 초안에는 제목만 쓴다.
+export function buildReportDraft(rows, decisions, { alternatives = 3, evidence = [], videos = [] } = {}) {
   const rowById = new Map(rows.map(row => [String(row[0]), row]));
   const bodyById = new Map(evidence.filter(item => item?.bodyStatus === "본문 확인 성공").map(item => [String(item.id), String(item.body ?? "")]));
   const units = new Map();
@@ -156,12 +157,13 @@ export function buildReportDraft(rows, decisions, { alternatives = 3, evidence =
       (usage.get(outletKey(chosen.outlet)) ?? 0) > 1 ? "앞에서 쓴 언론사지만 더 나은 후보 없음" : ""
     ].filter(Boolean);
     entries.push({
-      section: unit.section, group: unit.group, title, outlet: chosen.outlet, url: chosen.url, articleId: chosen.id,
+      section: unit.section, group: unit.group, title, outlet: chosen.outlet, url: chosen.url, officialUrl: unit.official?.item.officialUrl ?? "", articleId: chosen.id,
       articleTitle: chosen.title, published: chosen.published, reason: reasons.join(" · "),
       alternatives: ranked.slice(1, 1 + alternatives).map(candidate => ({ outlet: candidate.outlet, title: candidate.title, url: candidate.url, articleId: candidate.id }))
     });
   }
-  return { entries, markdown: formatReportDraft(entries) };
+  const videoEntries = videos.filter(video => video?.title).map(video => ({ title: cleanTitle(video.title), url: String(video.url ?? ""), published: String(video.published ?? "") }));
+  return { entries, videos: videoEntries, markdown: formatReportDraft(entries, videoEntries) };
 }
 
 const markdownTitle = value => value;
@@ -176,13 +178,17 @@ function withSeriesHeader(title, body) {
   return `[${series[1].trim()}]${title}`;
 }
 
-export function formatReportDraft(entries) {
+// 본문 목록은 '[공식 뉴스 제목](한동대 공식 뉴스 링크) - [언론사](기사 링크)'로 쓴다(2026-12부터 선생님 목록 형식).
+// 공식 뉴스에 없는 사건은 제목에도 기사 링크를 건다. 나머지 구역은 '[제목](기사 링크) - 언론사' 그대로다.
+export function formatReportDraft(entries, videos = []) {
   const lines = [];
-  const block = list => list.forEach((entry, index) => {
+  const mainLine = entry => `* [${markdownTitle(entry.title)}](${entry.officialUrl || entry.url}) - [${entry.outlet}](${entry.url})`;
+  const plainLine = entry => `* [${markdownTitle(entry.title)}](${entry.url}) - ${entry.outlet}`;
+  const block = (list, line = plainLine) => list.forEach((entry, index) => {
     if (index && index % 3 === 0) lines.push("");
-    lines.push(`* [${markdownTitle(entry.title)}](${entry.url}) - ${entry.outlet}`);
+    lines.push(line(entry));
   });
-  block(entries.filter(entry => entry.section === "main"));
+  block(entries.filter(entry => entry.section === "main"), mainLine);
   const external = entries.filter(entry => entry.section === "external");
   // 구역 제목은 기사 줄(* […])과 섞이지 않게 ■ 표시로 따로 세운다. 붙여 넣으면 지난 보고 목록 입력에서도 구역 제목으로 읽힌다.
   const heading = title => lines.push("", "", `■ ${title}`, "");
@@ -199,6 +205,11 @@ export function formatReportDraft(entries) {
   if (alumni.length) {
     heading("한동 동문 소식/근황");
     block(alumni);
+  }
+  // 영상은 선생님이 직접 찾아 넣으므로 제목만 쓴다.
+  if (videos.length) {
+    heading("최근 업로드된 한동대 동영상/Shorts");
+    videos.forEach(video => lines.push(`* 🎬 ${video.title}`));
   }
   return lines.join("\n").trim();
 }
