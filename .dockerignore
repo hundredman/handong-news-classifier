@@ -3,7 +3,6 @@
 .env
 .env.*
 !.env.example
-.codex-tmp
 .handong-news
 node_modules
 outputs
