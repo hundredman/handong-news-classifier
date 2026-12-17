@@ -15,7 +15,7 @@ import { reviewAmbiguousArticles } from "./review.mjs";
 import { applyBodyEvidenceGuards, finalQualityReview } from "./quality-review.mjs";
 import { readArticles, validateCoverage, writeResult } from "./workbook.mjs";
 import { buildReportDraft } from "./report-draft.mjs";
-import { fetchRecentVideos, videoWindowStart } from "./youtube-videos.mjs";
+import { fetchRecentVideos, videoWindow } from "./youtube-videos.mjs";
 
 function stagedPercent(progress, ranges) {
   const [start, end] = ranges[progress.phase] ?? ranges.default;
@@ -676,7 +676,7 @@ export async function classifyWorkbook({ inputPath, outputPath, ai, provider, pr
   report({ stage: "writing", percent: 98, message: "결과 Excel을 만들고 있습니다." });
   // 보고 목록 초안: 이번 주 분류(기보고 제외)에서 사건마다 기사 하나를 언론사 등급·다양성 기준으로 고른다.
   // '최근 업로드된 한동대 동영상/Shorts' 구역: 공식 유튜브 채널의 이번 주 영상 제목. 못 가져오면 구역 없이 만든다.
-  const recentVideos = await fetchRecentVideos({ since: videoWindowStart(data.articles) });
+  const recentVideos = await fetchRecentVideos(videoWindow(data.articles));
   const reportDraft = buildReportDraft(data.articles, decisions, { evidence: reviewed.evidence, videos: recentVideos.videos });
   const workbook = await writeResult({ ...data, decisions, reportDraft, outputPath: path.resolve(outputPath) });
   const counts = decisions.reduce((result, item) => {

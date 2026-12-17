@@ -67,7 +67,7 @@ Groq 단계별 추정 요청 토큰 상한은 다음과 같습니다. 요청이 
 | `HANDONG_NEWS_PAGES` | `8` | 공식 뉴스 확인 페이지 수 |
 | `HANDONG_NEWS_TIMEOUT_MS` | `10000` | 공식 뉴스 요청 제한 시간 |
 | `HANDONG_NEWS_CACHE_MS` | `21600000` | 공식 뉴스 캐시 시간 |
-| `HANDONG_YOUTUBE_FEED_URL` | 한동대 공식 유튜브 채널 RSS | 보고 초안 동영상 구역에 쓸 영상 피드. `off`면 가져오지 않음 |
+| `HANDONG_YOUTUBE_FEED_URL` | 한동대 공식 채널의 일반 영상·Shorts 재생목록 RSS | 보고 초안 동영상 구역에 쓸 영상 피드(쉼표로 여러 개). `off`면 가져오지 않음 |
 | `HANDONG_YOUTUBE_TIMEOUT_MS` | `10000` | 유튜브 피드 요청 제한 시간 |
 | `HANDONG_NEWS_CACHE_FILE` | 임시 폴더의 `handong-news-official-index.json` | 작업 워커끼리 공유하는 공식 뉴스 캐시 파일 |
 

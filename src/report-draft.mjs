@@ -92,7 +92,7 @@ const COLUMN_TITLE = /칼럼|기고|시론|기자수첩|도시탐험|사람학�
 const COLUMN_GROUP = /칼럼|기고|시론|기도문|교목\s*기도|교수\s*포럼|구성원\s*인터뷰/u;
 
 // decisions: 최종 판정(분류만 사용). 공식 뉴스 사건은 공식 제목을, 칼럼·동문·성과 같은 유형 소제목은 기사마다 한 줄을 만든다.
-// videos: 한동대 공식 유튜브 채널에서 가져온 이번 주 영상({ title, url }). 초안에는 제목만 쓴다.
+// videos: 한동대 공식 유튜브 채널에서 가져온 이번 주 영상({ title, url }).
 export function buildReportDraft(rows, decisions, { alternatives = 3, evidence = [], videos = [] } = {}) {
   const rowById = new Map(rows.map(row => [String(row[0]), row]));
   const bodyById = new Map(evidence.filter(item => item?.bodyStatus === "본문 확인 성공").map(item => [String(item.id), String(item.body ?? "")]));
@@ -193,10 +193,10 @@ export function formatReportDraft(entries, videos = []) {
     heading("한동 동문 소식/근황");
     block(alumni);
   }
-  // 영상은 선생님이 직접 찾아 넣으므로 제목만 쓴다.
+  // 영상은 선생님 목록처럼 '* 🎬 [제목](영상 링크)'로 쓴다.
   if (videos.length) {
     heading("최근 업로드된 한동대 동영상/Shorts");
-    videos.forEach(video => lines.push(`* 🎬 ${video.title}`));
+    videos.forEach(video => lines.push(video.url ? `* 🎬 [${markdownTitle(video.title)}](${video.url})` : `* 🎬 ${video.title}`));
   }
   return lines.join("\n").trim();
 }
