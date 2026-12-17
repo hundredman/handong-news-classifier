@@ -1,7 +1,7 @@
 import { conflictingUniversity, sharedDistinctiveToken } from "./official-news.mjs";
 import { eventSpecificTitle, sameTitleEvent, titleSimilarity } from "./classifier.mjs";
 import { eventTokens } from "./grouping.mjs";
-import { MIN_SHARED_NAME_TOKENS, NO_ANCHOR_WINDOW_MS, nameTokens, rareTokenCounter, sharedNameTokens, tokenMatches } from "./name-tokens.mjs";
+import { MIN_SHARED_NAME_TOKENS, NO_ANCHOR_WINDOW_MS, isGenericNameToken, nameTokens, rareTokenCounter, sharedNameTokens, tokenMatches } from "./name-tokens.mjs";
 export { nameTokens } from "./name-tokens.mjs";
 
 export const PREVIOUS_REPORT_DECISION = "기보고";
@@ -12,6 +12,11 @@ const DIRECT_TITLE_SIMILARITY = 0.72;
 // 행사 예고 뒤의 결과 보도처럼 며칠 뒤 새로 나온 기사는 새 소식으로 남긴다.
 const PEER_WINDOW_MS = 3 * 24 * 60 * 60 * 1000;
 const MIN_TITLE_CHARS = 12;
+// 고유명사 하나만으로 지난 보고와 잇는 조건: 4글자 이상, 이번 파일에서 이 정도 기사 수 이하.
+const SINGLE_NAME_MIN_CHARS = 4;
+const SINGLE_NAME_MAX_ROWS = 6;
+// 고유명사처럼 보이지만 여러 사건에 두루 쓰는 말. 둘 이상 겹칠 때는 근거가 되지만 하나만으로는 잇지 않는다.
+const GENERIC_SINGLE_TOKENS = new Set(["지역기업", "인공지능", "대구경북", "대경권", "경상북도", "울릉캠퍼스", "영덕캠퍼스", "외국인", "유학생", "신입생", "졸업생", "재학생", "지역사회", "국제개발협력", "페스티벌", "지역재생", "자율전공형"]);
 const YEAR_TOKEN = /^(?:19|20)\d{2}(?:년도?|학년도)?$/u;
 
 const LINK_PATTERN = /\[((?:[^\[\]]|\[[^\[\]]*\])+)\]\((https?:\/\/[^\s)]+)\)/g;
@@ -163,6 +168,16 @@ export function matchPreviousReport(rows, items) {
     const time = publishedTime(rows.find(row => String(row[0]) === id));
     if (time != null) latestDirectByItem.set(match.item, Math.max(latestDirectByItem.get(match.item) ?? time, time));
   }
+  const veryRare = rareTokenCounter(tokenRows.map(item => item.tokens), SINGLE_NAME_MAX_ROWS);
+  const itemTokens = items.map(item => ({ item, tokens: nameTokens(item.matchTitle || item.title) }));
+  // '[구자문칼럼]'처럼 연재명으로 시작하는 칼럼은 회차마다 다른 글이므로 연재명 하나로 잇지 않는다.
+  // 보고 항목 제목에서 따옴표로 묶인 행사 이름('2026 메이저리그') 안의 단어만 쓴다.
+  const quotedInItem = (token, item) => [...String(item.matchTitle || item.title).normalize("NFKC").matchAll(/['‘’"“”「『]([^'‘’"“”」』]{2,40})['‘’"“”」』]/gu)]
+    .some(match => [...nameTokens(match[1])].some(candidate => tokenMatches(candidate, token)));
+  // 한동대가 제목에 나오는 기사만 대상으로 하고, '지역기업'·'인공지능' 같은 일반어나 그것으로 시작하는 단어는 쓰지 않는다.
+  const singleNameEvidence = (token, item, row) => /한\s*동\s*(?:대학교|대)/u.test(String(row?.[2] ?? "")) && !GENERIC_SINGLE_TOKENS.has(token) && !isGenericNameToken(token) &&
+    !/^\s*\[/u.test(item.matchTitle || item.title) && token.length >= SINGLE_NAME_MIN_CHARS && veryRare(token) && quotedInItem(token, item) &&
+    itemTokens.every(other => other.item === item || ![...other.tokens].some(candidate => tokenMatches(candidate, token)));
   for (const { row, tokens } of tokenRows) {
     const id = String(row[0]);
     if (matches.has(id) || !tokens.size) continue;
@@ -175,7 +190,9 @@ export function matchPreviousReport(rows, items) {
       const limit = anchorTime != null ? anchorTime + PEER_WINDOW_MS : fileStart != null ? fileStart + NO_ANCHOR_WINDOW_MS : null;
       if (time != null && limit != null && time > limit) continue;
       const shared = sharedNameTokens(tokens, nameTokens(reference), rare);
-      if (shared.length < MIN_SHARED_NAME_TOKENS) continue;
+      // 행사 이름 하나(예: '메이저리그')가 부제목에만 나오는 기사도 있다. 이 파일에서 거의 안 나오고 한 보고 항목에만 있는
+      // 긴 고유명사 하나는 같은 사건의 근거로 본다.
+      if (shared.length < MIN_SHARED_NAME_TOKENS && !(shared.length === 1 && singleNameEvidence(shared[0], item, row))) continue;
       // 기관 이름(…센터·사업단 등)만 겹치면 같은 기관의 다른 행사일 수 있다. 기관 이름을 뺀 제목에서도 겹치는 고유명사가 있어야 한다.
       if (!sharedNameTokens(eventNameTokens(`${row[2] ?? ""} ${row[10] ?? ""}`), eventNameTokens(reference), rare).length) continue;
       if (!best || shared.length > best.shared.length) best = { item, shared };

@@ -321,6 +321,25 @@ function evidenceConfirmsHandongFacultyBook(row, evidenceItem) {
   });
 }
 
+// '박성진 총장(한동대)'처럼 이름·직함 뒤 괄호에 소속을 적은 필자 표기.
+const PAREN_AFFILIATION_BYLINE = /[가-힣]{2,4}\s*(?:총장|(?:(?:전|명예|석좌|겸임|초빙|객원)\s*)?교수)\s*\(\s*(?:전\s*)?한\s*동\s*(?:대학교|대)\s*\)/u;
+// 제목 머리의 연재명 '[강영안 교수의 질문하는 삶]'.
+const TITLE_SERIES_AUTHOR = /^\s*\[\s*([가-힣]{2,4})\s*(?:총장|(?:명예|석좌)?\s*교수)의\s*[^\]]{2,30}\]/u;
+
+// 사진 설명('▲김○○ 의원, 제○○ 한동대학교 교수, …')이나 참석자 나열 속 소속은 필자 표기가 아니다.
+function listedAffiliation(body, index, length) {
+  const before = body.slice(Math.max(0, index - 60), index);
+  const after = body.slice(index + length, index + length + 4);
+  return /[▲△]/u.test(before) || (/,\s*[가-힣]{0,4}\s*$/u.test(before) && /^\s*,/u.test(after));
+}
+
+// 기자 칸에 필자와 다른 사람 이름이 있으면 일반 기사다. 칼럼은 기자 칸이 비었거나 필자·매체 이름이다.
+function reporterIsOtherPerson(row, authorName) {
+  const reporter = String(row?.[7] ?? "").normalize("NFKC").replace(/\s*기자\s*$/u, "").trim();
+  if (!/^[가-힣]{2,4}$/u.test(reporter) || !authorName) return false;
+  return reporter !== authorName;
+}
+
 function evidenceConfirmsHandongColumn(row, evidenceItem) {
   const confirmed = metadataConfirmedHandongColumn(row);
   if (confirmed) return confirmed;
@@ -334,8 +353,11 @@ function evidenceConfirmsHandongColumn(row, evidenceItem) {
   const affiliation = /(?:한\s*동\s*(?:대학교|대)[^.!?\n]{0,55}(?:총장|(?:(?:겸임|석좌|명예|초빙|조)\s*)?교수)|(?:총장|(?:(?:겸임|석좌|명예|초빙|조)\s*)?교수)[^.!?\n]{0,55}한\s*동\s*(?:대학교|대))/u.exec(body.slice(0, 650)) ??
     /[가-힣]{2,4}\s+(?:전\s*)?한\s*동\s*(?:대학교|대)\s*(?:[가-힣]{2,15}(?:학부|학과|대학원)\s*)?(?:(?:전|명예|석좌|겸임|초빙|객원)\s*)?(?:총장|교수)(?![가-힣])/u.exec(body);
   if (!affiliation || evidenceShowsOneOffFacultyAppearance(row, evidenceItem)) return "";
+  if (listedAffiliation(body, affiliation.index, affiliation[0].length)) return "";
   // Evidence excerpts are reordered. A faculty list near the start is not a byline.
-  const namedByline = /[가-힣]{2,4}\s+(?:전\s*)?한\s*동\s*(?:대학교|대)\s*(?:[가-힣]{2,15}(?:학부|학과|대학원)\s*)?(?:(?:전|명예|석좌|겸임|초빙|객원)\s*)?(?:총장|교수)(?![가-힣])/u.test(body);
+  const namedMatch = /([가-힣]{2,4})\s+(?:전\s*)?한\s*동\s*(?:대학교|대)\s*(?:[가-힣]{2,15}(?:학부|학과|대학원)\s*)?(?:(?:전|명예|석좌|겸임|초빙|객원)\s*)?(?:총장|교수)(?![가-힣])/u.exec(body);
+  const namedByline = Boolean(namedMatch && !listedAffiliation(body, namedMatch.index, namedMatch[0].length)) || PAREN_AFFILIATION_BYLINE.test(body);
+  if (!looksLikeOpinionTitle(row) && !looksLikeNamedColumn(row) && reporterIsOtherPerson(row, namedMatch?.[1])) return "";
   const authorContext = body.slice(Math.max(0, affiliation.index - 80), affiliation.index + affiliation[0].length + 120);
   if (/^\s*(?:진|들|단)/u.test(body.slice(affiliation.index + affiliation[0].length))) return "";
   if (!namedByline && !looksLikeNamedColumn(row) && !/(?:오피니언|칼럼|기고|시론|논단|에세이)/u.test(String(row?.[8] ?? "")) && !/(?:칼럼|기고|필자)/u.test(authorContext)) return "";
@@ -349,7 +371,9 @@ function evidenceShowsOneOffFacultyAppearance(row, evidenceItem) {
   const body = String(evidenceItem?.body ?? "").normalize("NFKC");
   if (evidenceItem?.bodyStatus !== "본문 확인 성공" || titleMentionsHandong(row)) return false;
   const hasFacultyAppearance = /(?:한\s*동\s*(?:대학교|대)[^.!?\n]{0,100}(?:교수|총장)[^.!?\n]{0,100}(?:좌장|패널|강연|특강|발표|초청|참석|토론)|(?:교수|총장)[^.!?\n]{0,80}한\s*동\s*(?:대학교|대)[^.!?\n]{0,100}(?:좌장|패널|강연|특강|발표|초청|참석|토론))/u.test(body);
-  const hasInstitutionalRole = /한\s*동\s*(?:대학교|대)[^.!?\n]{0,100}(?:주관|주최|공동\s*(?:주최|운영|연구|개발)|사업단|센터가?\s*(?:운영|개최|주관)|직접\s*운영)/u.test(body);
+  const hasInstitutionalRole = /한\s*동\s*(?:대학교|대)[^.!?\n]{0,100}(?:주관|주최|공동\s*(?:주최|운영|연구|개발)|사업단|센터가?\s*(?:운영|개최|주관)|직접\s*운영)/u.test(body) ||
+    // '한동대학교 환경지역혁신센터는 … 보고회를 개최했다'처럼 한동대 기관이 문장의 주어로 행사를 연 경우.
+    /한\s*동\s*(?:대학교|대)\s*[가-힣]{0,20}(?:센터|연구소|연구원|사업단|대학원|학부)(?:는|가|에서)\s[^.!?\n]{0,100}(?:개최|열었|주최|주관|운영)/u.test(body);
   return hasFacultyAppearance && !hasInstitutionalRole;
 }
 
@@ -433,7 +457,7 @@ function bodyShowsHandongByline(body) {
   // 연재 머리말 '[박성진 총장의 기독대학의 소명]'처럼 필자 직함이 연재명에 있고 가까이에 한동대가 나오는 경우.
   const series = /\[\s*[가-힣]{2,4}\s*(?:총장|교수|명예교수)의\s*[^\]]{2,30}\]/u.exec(text);
   const seriesByline = series && /한\s*동\s*(?:대학교|대)/u.test(text.slice(Math.max(0, series.index - 300), series.index + series[0].length + 300));
-  return signature.test(text) || slashByline.test(text) || headerByline || seriesByline || byline.test(text.slice(-400)) || byline.test(text.slice(0, 160)) ||
+  return signature.test(text) || slashByline.test(text) || PAREN_AFFILIATION_BYLINE.test(text) || headerByline || seriesByline || byline.test(text.slice(-400)) || byline.test(text.slice(0, 160)) ||
     /(?:필자|글쓴이|기고자?|칼럼니스트)[^.!?\n]{0,30}한\s*동\s*(?:대학교|대)/u.test(text);
 }
 
@@ -483,7 +507,10 @@ export function applyBodyEvidenceGuards(rows, decisions, evidence = []) {
       if (NEWS_ROUNDUP_TITLE.test(String(row?.[2] ?? ""))) {
         return excludedByEvidence(item, row, "뉴스 브리핑·모음 기사로, 한동대 기사 제목이 목록에 있을 뿐 칼럼이 아니라 제외함");
       }
-      const metadataConfirmed = metadataConfirmedHandongColumn(row) || looksLikeNamedColumn(row);
+      const seriesAuthor = TITLE_SERIES_AUTHOR.exec(String(row?.[2] ?? "").normalize("NFKC"))?.[1];
+      // 제목 연재명의 필자 이름이 본문에서 한동대 소속과 함께 나오면 필자 표기로 본다(예: '강영안 한동대 석좌교수').
+      const seriesConfirmed = Boolean(seriesAuthor && bodyRead && new RegExp(`${seriesAuthor}[^.!?\\n]{0,20}한\\s*동\\s*(?:대학교|대)`, "u").test(body));
+      const metadataConfirmed = metadataConfirmedHandongColumn(row) || looksLikeNamedColumn(row) || seriesConfirmed || Boolean(evidenceConfirmsHandongColumn(row, evidenceItem));
       if (!metadataConfirmed && bodyRead && !bodyShowsHandongByline(body)) {
         return excludedByEvidence(item, row, "칼럼으로 묶였지만 본문에서 한동대 교수·총장의 필자 표기가 확인되지 않아 제외함");
       }
