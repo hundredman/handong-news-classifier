@@ -87,15 +87,6 @@ function rankCandidates(candidates, usage, recent) {
     left.time - right.time);
 }
 
-// 'GOODTV·한동대 맞손', '포스텍·한동대, 연합 창업 캠프', 'OCI 포항공장·한동대학교'처럼 제목 첫머리에 공동 주체로 나오는 경우.
-// 여러 대학을 나열한 제목('한림대·한동대·울산대')은 한동대가 주어가 아니므로 제외한다.
-const HANDONG_PARTNER_TITLE = /^(?![^,…:]*?(?:대학교|[가-힣]대)\s*[·ㆍ\-–]\s*한\s*동)[^,…:]{1,24}?[·ㆍ\-–]\s*한\s*동\s*(?:대학교|대)(?![·ㆍ][가-힣]{1,8}(?:대학교|대))(?=[\s,·ㆍ\-–'"’”]|$)/u;
-const HANDONG_LED_TITLE = /^[\["'“‘(]?\s*한\s*동\s*(?:대학교|대)/u;
-// 한동대가 위탁 운영하거나 설립한 기관. 기사 제목이 기관 이름으로 시작해도 한동대 소식이다.
-const HANDONG_RUN_ORGANIZATION = /어린이[·ㆍ/\s]*사회복지\s*급식관리지원센터|포항연합기술지주|한동글로벌학교|경북도박문제예방치유센터|한동\s*글로벌평생교육원/u;
-
-const NOT_HANDONG_PRESS = /불만|불편|논란|비판|의혹|갈등|사고|피해|동문회/u;
-
 const COLUMN_TITLE = /칼럼|기고|시론|기자수첩|도시탐험|사람학교|^\s*\[포럼\]|\[[^\]]{1,12}의\s*[^\]]{1,20}\]/u;
 // 사건이 아니라 구성원의 글을 모은 소제목(예: '한동대 교수 칼럼', '한동대 교목 기도').
 const COLUMN_GROUP = /칼럼|기고|시론|기도문|교목\s*기도|교수\s*포럼|구성원\s*인터뷰/u;
@@ -119,15 +110,11 @@ export function buildReportDraft(rows, decisions, { alternatives = 3, evidence =
   }
   mergeSameAlumniUnits(units, rows);
   const prepared = [...units.values()].map(unit => {
-    const official = unit.members.find(member => member.item.officialSource === true && member.item.officialTitle);
+    // 한동대 공식 뉴스와 연결된 사건만 본문 목록에 넣는다(본문 목록 줄은 제목에 한동대 공식 뉴스 링크를 건다).
+    const official = unit.members.find(member => member.item.officialTitle && (member.item.officialSource === true || member.item.officialUrl));
     const time = official?.item.officialPublishedAt ? dateValue(official.item.officialPublishedAt) : Math.min(...unit.members.map(member => dateValue(member.row[4])));
-    // 본문 목록: 공식 뉴스 사건, 한동대가 주어인 보도(제목이 '한동대'로 시작), 한동대가 운영하는 기관 소식.
-    // 외부 發: 다른 기관·언론이 주체인 기사에 한동대가 나오는 경우(예: 재단의 한동대 장학생 탐방, 언론 기획 특집).
-    const handongLed = unit.members.some(member => HANDONG_LED_TITLE.test(cleanTitle(member.row[2])) || HANDONG_PARTNER_TITLE.test(cleanTitle(member.row[2])));
-    const handongRun = unit.members.some(member => HANDONG_RUN_ORGANIZATION.test(`${member.row[2] ?? ""} ${member.row[10] ?? ""}`));
-    // 한동대가 주어여도 학교 홍보가 아닌 기사(불만·논란 보도, 동문회 행사)는 외부 發로 둔다.
-    const notHandongPress = unit.members.every(member => NOT_HANDONG_PRESS.test(`${member.row[2] ?? ""}`));
-    const section = unit.typeSection ?? (official || handongRun || (handongLed && !notHandongPress) ? "main" : "external");
+    // 2026-12부터 본문 목록은 한동대 공식 뉴스 사건이다. 공식 뉴스에 없는 사건(언론 단독 보도, 운영 기관 소식, 다른 기관이 주체인 기사)은 외부 發로 둔다.
+    const section = unit.typeSection ?? (official ? "main" : "external");
     return { ...unit, official, time, section };
   }).sort((left, right) => left.time - right.time || left.group.localeCompare(right.group));
 
@@ -179,7 +166,7 @@ function withSeriesHeader(title, body) {
 }
 
 // 본문 목록은 '[공식 뉴스 제목](한동대 공식 뉴스 링크) - [언론사](기사 링크)'로 쓴다(2026-12부터 선생님 목록 형식).
-// 공식 뉴스에 없는 사건은 제목에도 기사 링크를 건다. 나머지 구역은 '[제목](기사 링크) - 언론사' 그대로다.
+// 공식 뉴스에 없는 사건은 외부 發 구역으로 간다. 나머지 구역은 '[제목](기사 링크) - 언론사' 그대로다.
 export function formatReportDraft(entries, videos = []) {
   const lines = [];
   const mainLine = entry => `* [${markdownTitle(entry.title)}](${entry.officialUrl || entry.url}) - [${entry.outlet}](${entry.url})`;
